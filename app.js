@@ -1,0 +1,52 @@
+const $=s=>document.querySelector(s),modal=$('#modal'),content=$('#content');
+const blank=()=>({consumedIds:[],pork:0,veg:0,feed:0,grow:0,days:0,lastDay:'',reward10:false,reward20:false,badges:0,points:0,produce:{tomato:0,lettuce:0,carrot:0,mushroom:0},rewardIds:[]});let state;try{state={...blank(),...JSON.parse(localStorage.getItem('bbq-island-v1')||'{}')}}catch{state=blank()}let timer=null,zone='',cook={fat:100,greased:false,food:'',ready:false,served:0};
+function save(){try{localStorage.setItem('bbq-island-v1',JSON.stringify(state))}catch{}$('#count').textContent=state.pork+state.veg+state.badges}
+function toast(t){$('#toast').textContent=t;$('#toast').style.display='block';clearTimeout(toast.timeout);toast.timeout=setTimeout(()=>$('#toast').style.display='none',3000)}
+function close(){if(timer){cook.food='';cook.ready=false;cook.greased=false}clearInterval(timer);timer=null;modal.close();$('#map').classList.remove('zooming')}
+$('.close').onclick=close;modal.addEventListener('cancel',()=>{if(timer){cook.food='';cook.ready=false;cook.greased=false}clearInterval(timer);timer=null;$('#map').classList.remove('zooming')});modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
+const note='';
+const action=(id,label,disabled=false)=>`<button class="action" data-action="${id}" ${disabled?'disabled':''}>${label}</button>`;
+function open(z){if(z==='restaurant'&&window.PlazaRestaurant){if(modal.open)close();window.PlazaRestaurant.open();return}if(z==='lab'&&window.BBQLab){if(modal.open)close();window.BBQLab.open();return}if(z==='checkin'&&window.DailyCheckin){if(modal.open)close();window.DailyCheckin.open();return}if(z==='garden'&&window.VeggieGarden){if(modal.open)close();window.VeggieGarden.open();return}if(z==='farm'&&window.PigFarm){if(modal.open)close();window.PigFarm.open();return}if(timer){cook.food='';cook.ready=false;cook.greased=false}clearInterval(timer);timer=null;zone=z;$('#map').classList.add('zooming');if(!modal.open)modal.showModal();render()}
+function render(){let h='';if(zone==='farm')h=`<div class="eyebrow">01 / PIG FARM</div><h2>给快乐，加点料。</h2><p>喂养 3 次，收集 1 份虚拟猪肉。小猪会继续留在农场陪你。</p><div class="game-stage"><span class="big-icon">🐷</span><strong>成长进度 ${state.feed}/3</strong><div class="meter"><div style="width:${state.feed/3*100}%"></div></div></div>${action('feed','喂养小猪 +1')}<p>已收集猪肉：${state.pork} 份</p>`;
+if(zone==='garden')h=`<div class="eyebrow">02 / VEGGIE GARDEN</div><h2>种点新鲜的快乐。</h2><p>播种 → 浇水 → 收获，每轮收集 1 份虚拟蔬菜。</p><div class="game-stage" style="background:#b2e546"><span class="big-icon">${['🌱','🌿','🥬'][state.grow]}</span><strong>${['空地准备好了','种子已播下','蔬菜成熟啦'][state.grow]}</strong></div>${action('grow',['播下种子','浇水照料','收获蔬菜'][state.grow])}<p>已收集蔬菜：${state.veg} 份</p>`;
+if(zone==='checkin')h='<h2>DAILY CHECK-IN</h2><p>请刷新页面加载签到广场。</p>';
+if(zone==='restaurant')h=`<div class="eyebrow">04 / BBQ RESTAURANT</div><h2>从小岛，到餐桌。</h2><div class="stats"><span>🥩 猪肉 ${state.pork}</span><span>🥬 蔬菜 ${state.veg}</span><span>★ 徽章 ${state.badges}</span></div><p>用 1 份虚拟猪肉 + 1 份虚拟蔬菜，生成一张餐盘纪念卡。</p>${action('exchange','合成餐盘',state.pork<1||state.veg<1)}${action('lab','进入烤肉模拟器 ↗')}`;
+if(zone==='bag')h=`<div class="eyebrow">YOUR ISLAND COLLECTION</div><h2>我的小岛收集。</h2><div class="stats"><span>🥩 ${state.pork} 份猪肉</span><span>🥬 ${state.veg} 份蔬菜</span><span>★ ${state.badges} 枚徽章</span><span>✦ ${state.points||0} 岛屿积分</span><span>◉ ${window.SharedWallet?.get()||0} 共享金币</span></div><p>种子库存 ${Object.values(window.SharedWallet?.inventory().seeds||{}).reduce((a,b)=>a+b,0)} 颗 · 小猪食物 ${Object.values(window.SharedWallet?.inventory().petFood||{}).reduce((a,b)=>a+b,0)} 份<br>签到补给会直接加入温室种子铺与农场道具栏。去养猪场和蔬菜棚收集食材，再到烤肉餐厅合成餐盘。</p>${action('restaurant','前往烤肉餐厅')}${action('checkin','签到与礼遇券收藏 ↗')}`;
+if(zone==='lab'){if(cook.fat<=0){h=`<div class="eyebrow">05 / BBQ LAB · THE LAST SIZZLE</div><h2 class="used">USED UP.</h2><p>从浅色到焦黑，从饱满到耗尽。<br>这一小块猪油，完成了它的最后一烤。</p><div class="game-stage" style="background:#ffe135"><strong>本轮完成 ${cook.served} 份烤物</strong><p>互动创意演绎 · 非烹饪或食品安全指导</p></div>${action('restart','再烤一轮 ↺')}`}
+else h=`<div class="eyebrow">05 / BBQ LAB</div><h2>把这一刻，烤到尽兴。</h2><p>① 擦猪油 → ② 放肉或蔬菜 → ③ 等待提示并取下 → 重复。每次擦拭和烹烤都会消耗猪油。</p><div class="grill"><div class="fat" style="transform:scale(${.25+cook.fat/100*.75});background:rgb(${Math.round(55+cook.fat*2)},${Math.round(40+cook.fat*1.9)},${Math.round(30+cook.fat*1.6)})">猪油</div><span class="food" style="filter:${cook.ready?'sepia(.8) brightness(.65)':'none'}">${cook.food==='pork'?'🥩':cook.food==='veg'?'🥬':''}</span></div><div class="meter"><div style="width:${cook.fat}%;background:#ff8154"></div></div><p role="status">猪油剩余 ${cook.fat}% · ${cook.food?(cook.ready?'烤好了！请取下。':'滋滋烹烤中…'):cook.greased?'锅面已润好，放入食材吧。':'先擦猪油，让锅面准备好。'}</p>${action('grease','擦猪油',!!cook.food||cook.greased)}${action('pork','放猪肉',!cook.greased||!!cook.food)}${action('veg','放蔬菜',!cook.greased||!!cook.food)}${action('serve','取下烤物',!cook.ready)}<p>独立模拟，无需消耗收集食材。已完成 ${cook.served} 份。<br>视觉变化为创意演绎，非真实烹饪建议。</p>`}
+content.innerHTML=h+note;content.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>act(b.dataset.action));save()}
+function act(a){if(a==='feed'){state.feed++;if(state.feed===3){state.feed=0;state.pork++;toast('收集到 1 份猪肉！')}}if(a==='grow'){state.grow++;if(state.grow===3){state.grow=0;state.veg++;toast('收获 1 份蔬菜！')}}if(a==='check'){window.DailyCheckin?.check();return}
+if(a==='exchange'){if(state.pork<1||state.veg<1)return;const typed=Object.values(state.produce||{}).reduce((a,b)=>a+b,0);if(state.veg<=typed){const kind=Object.keys(state.produce||{}).find(k=>state.produce[k]>0);if(kind)state.produce[kind]--;}state.pork--;state.veg--;state.badges++;toast('餐盘已合成！获得 1 枚纪念徽章')}
+if(['lab','restaurant','checkin'].includes(a)){open(a);return}if(a==='restart')cook={fat:100,greased:false,food:'',ready:false,served:0};if(a==='grease'&&!cook.food&&!cook.greased){cook.fat=Math.max(0,cook.fat-10);cook.greased=true}
+if((a==='pork'||a==='veg')&&cook.greased&&!cook.food){cook.food=a;cook.ready=false;let ticks=0;timer=setInterval(()=>{if(!modal.open||zone!=='lab'){clearInterval(timer);return}ticks++;cook.fat=Math.max(1,cook.fat-2);if(ticks>=4){clearInterval(timer);timer=null;cook.ready=true;toast('烤好了！点击取下烤物')}render()},1000)}if(a==='serve'&&cook.ready){cook.served++;cook.food='';cook.ready=false;cook.greased=false;cook.fat=Math.max(0,cook.fat-7)}render()}
+document.querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>open(b.dataset.zone));$('#bag').onclick=()=>open('bag');$('[data-open-lab]').onclick=e=>{e.preventDefault();open('lab')};$('#reset').onclick=()=>{window.SharedWallet?.reset();state=blank();cook={fat:100,greased:false,food:'',ready:false,served:0};close();save();window.dispatchEvent(new Event('island:reset'));toast('进度已重置')};save();
+
+window.openIslandZone=open;
+modal.addEventListener('close',()=>window.dispatchEvent(new Event('island:return')));
+
+window.IslandBridge={availableIngredient,consumeIngredient,get:()=>({coins:window.SharedWallet?.get()||0,pork:state.pork,veg:state.veg,badges:state.badges,points:state.points||0,produce:state.produce||{}}),hasReward:id=>(state.rewardIds||[]).includes(id),reward:r=>{if((state.rewardIds||[]).includes(r.id))return true;try{if(r.demoCoupon&&!window.DailyCheckin?.addDemoCoupon(r.demoCoupon))return false;window.SharedWallet?.reward(r.id,r.coins||0);if(r.seeds||r.petFood)window.SharedWallet?.supplies(r.id,r)}catch{return false}const next={...state,pork:state.pork+(r.pork||0),veg:state.veg+(r.veg||0),badges:state.badges+(r.badges||0),points:(state.points||0)+(r.points||0),produce:Object.fromEntries(['tomato','lettuce','carrot','mushroom'].map(k=>[k,(state.produce?.[k]||0)+(r.produce?.[k]||0)])),rewardIds:[...(state.rewardIds||[]),r.id]};try{localStorage.setItem('bbq-island-v1',JSON.stringify(next))}catch{return false}state=next;save();window.dispatchEvent(new Event('island:wallet'));return true;}};
+if(location.hash==='#pig-farm')window.PigFarm.open();
+
+
+
+if(location.hash==='#veggie-garden')window.VeggieGarden.open();
+
+if(location.hash==='#daily-checkin')window.DailyCheckin.open();
+
+function availableIngredient(kind){if(kind==='pork')return state.pork;const map={lettuce:'lettuce',shiitake:'mushroom',tomato:'tomato',carrot:'carrot'};if(!map[kind]&&!['cabbage','enoki','corn'].includes(kind))return 0;const generic=Math.max(0,state.veg-Object.values(state.produce||{}).reduce((a,b)=>a+b,0));return generic+(state.produce?.[map[kind]]||0)}
+function consumeIngredient(r){if(!r?.id)return false;if((state.consumedIds||[]).includes(r.id))return true;if(availableIngredient(r.kind)<1)return false;const next={...state,produce:{...state.produce},consumedIds:[...(state.consumedIds||[]),r.id]};if(r.kind==='pork')next.pork--;else{const key={lettuce:'lettuce',shiitake:'mushroom',tomato:'tomato',carrot:'carrot'}[r.kind];if(key&&next.produce[key]>0)next.produce[key]--;next.veg--}try{localStorage.setItem('bbq-island-v1',JSON.stringify(next))}catch{return false}state=next;save();window.dispatchEvent(new Event('island:wallet'));return true}
+if(location.hash==='#bbq-lab')window.BBQLab.open();
+
+window.IslandBridge.exchangeRestaurant=function(id){
+ const offer=window.RestaurantModel.OFFERS.find(x=>x.id===id);if(!offer)return {ok:false,message:'未知奖励'};
+ const claims=state.restaurantClaims||{};if(claims[id])return {ok:false,message:'这份收藏已经兑换过啦'};
+ const cost=offer.cost;if(['points','pork','veg'].some(k=>(state[k]||0)<(cost[k]||0)))return {ok:false,message:'共享食材或积分不足，去小岛继续收集吧'};
+ const next={...state,produce:{...state.produce},restaurantClaims:{...claims,[id]:{at:Date.now(),name:offer.name}},badges:state.badges+(offer.badge?1:0)};
+ for(const k of ['points','pork','veg'])next[k]=(state[k]||0)-(cost[k]||0);
+ let remaining=cost.veg||0,generic=Math.max(0,state.veg-Object.values(next.produce).reduce((a,b)=>a+b,0));remaining=Math.max(0,remaining-generic);
+ for(const k of Object.keys(next.produce)){const n=Math.min(remaining,next.produce[k]);next.produce[k]-=n;remaining-=n}
+ try{localStorage.setItem('bbq-island-v1',JSON.stringify(next))}catch{return {ok:false,message:'保存失败，未扣除奖励'}}
+ state=next;save();window.dispatchEvent(new Event('island:wallet'));return {ok:true,message:'兑换成功！收藏已保存'};
+};
+window.IslandBridge.restaurantClaims=()=>({...state.restaurantClaims});
+if(location.hash==='#restaurant')window.PlazaRestaurant?.open();
